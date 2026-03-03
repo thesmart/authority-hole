@@ -1,0 +1,41 @@
+version: '3'
+
+tasks:
+  gate:
+    desc: Run all gate tasks (fmt, test, build)
+    cmds:
+      - task: fmt
+      - task: test
+      - task: build
+
+  fmt:
+    desc: Format all code (Go and Prettier)
+    cmds:
+      - go fmt ./...
+      - npx prettier --write --ignore-path .gitignore .
+
+  test:
+    desc: Run all Go tests
+    cmds:
+      - go test -v ./...
+
+  coverage:
+    desc: Run Go tests with coverage analysis
+    cmds:
+      - ./shell/go_coverage.sh
+
+  build:
+    desc: Build Go binaries from source
+    cmds:
+      - mkdir -p build
+      - go build -o build/ ./cmd/...
+
+  run:
+    desc: Run authority-hole CLI with arguments
+    cmds:
+      - go run ./cmd/authority-hole {{.CLI_ARGS}}
+
+  shell:docs:
+    desc: Generate markdown documentation for shell scripts
+    cmds:
+      - ./shell/shell_docs.sh

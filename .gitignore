@@ -1,0 +1,14 @@
+# OS Garbage
+*.DS_Store
+Thumbs.db
+
+# Config
+.claude
+*.env
+
+# Gate
+badges/
+
+# Go
+build
+data/
