@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -18,7 +19,10 @@ var downloadCmd = &cobra.Command{
 	Use:   "download <url> <output-dir>",
 	Short: "Download a URL to the output directory",
 	Long: `Downloads a URL to the output directory, storing the file by its SHA256 checksum.
-The file is cached based on ETag or Last-Modified headers.`,
+The file is cached based on ETag or Last-Modified headers.
+
+Outputs the manifest entry as JSON to stdout for piping to other tools.
+Status messages are written to stderr.`,
 	Args: cobra.ExactArgs(2),
 	RunE: runDownload,
 }
@@ -50,10 +54,14 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("output path is not a directory: %s", outputDir)
 	}
 
-	// Load existing cache
+	// Load existing cache and manifest
 	existingCache, err := cache.Load(outputDir)
 	if err != nil {
 		return fmt.Errorf("loading cache: %w", err)
+	}
+	m, err := manifest.Load(outputDir)
+	if err != nil {
+		return fmt.Errorf("loading manifest: %w", err)
 	}
 
 	// Perform download
@@ -67,36 +75,42 @@ func runDownload(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	var entry manifest.Entry
+
 	// Handle cached response
 	if result.WasCached {
-		fmt.Fprintln(os.Stderr, "already cached")
-		return nil
-	}
+		fmt.Fprintln(os.Stderr, "cached")
+		// Look up existing entry by final URL
+		existing := m.FindByFinalURL(result.FinalURL)
+		if existing == nil {
+			return fmt.Errorf("cached but no manifest entry found for %s", result.FinalURL)
+		}
+		entry = *existing
+	} else {
+		// Build and save new entry
+		entry = downloader.BuildManifestEntry(result, requestedURL)
+		m.Add(entry)
+		if err := m.Save(outputDir); err != nil {
+			return fmt.Errorf("saving manifest: %w", err)
+		}
 
-	// Load and update manifest
-	m, err := manifest.Load(outputDir)
-	if err != nil {
-		return fmt.Errorf("loading manifest: %w", err)
-	}
-	entry := downloader.BuildManifestEntry(result, requestedURL)
-	m.Add(entry)
-	if err := m.Save(outputDir); err != nil {
-		return fmt.Errorf("saving manifest: %w", err)
-	}
+		// Update cache if we have cache headers
+		if result.CacheEntry.Type != "" {
+			existingCache.Set(result.FinalURL, result.CacheEntry)
+			if err := existingCache.Save(outputDir); err != nil {
+				return fmt.Errorf("saving cache: %w", err)
+			}
+		}
 
-	// Update cache if we have cache headers
-	if result.CacheEntry.Type != "" {
-		existingCache.Set(result.FinalURL, result.CacheEntry)
-		if err := existingCache.Save(outputDir); err != nil {
-			return fmt.Errorf("saving cache: %w", err)
+		if result.IsNew {
+			fmt.Fprintln(os.Stderr, "downloaded")
+		} else {
+			fmt.Fprintln(os.Stderr, "exists")
 		}
 	}
 
-	if result.IsNew {
-		fmt.Printf("downloaded: %s\n", result.Checksum)
-	} else {
-		fmt.Printf("exists: %s\n", result.Checksum)
-	}
-
-	return nil
+	// Output manifest entry as JSON to stdout
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	return enc.Encode(entry)
 }

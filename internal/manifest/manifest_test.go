@@ -104,3 +104,24 @@ func TestLoadInvalidJSON(t *testing.T) {
 		t.Error("Load() expected error for invalid JSON")
 	}
 }
+
+func TestFindByFinalURL(t *testing.T) {
+	m := make(Manifest)
+	m.Add(Entry{Checksum: "abc", FinalURL: "https://example.com/a"})
+	m.Add(Entry{Checksum: "def", FinalURL: "https://example.com/b"})
+
+	// Found
+	found := m.FindByFinalURL("https://example.com/b")
+	if found == nil {
+		t.Fatal("FindByFinalURL() returned nil for existing URL")
+	}
+	if found.Checksum != "def" {
+		t.Errorf("Checksum = %q, want def", found.Checksum)
+	}
+
+	// Not found
+	notFound := m.FindByFinalURL("https://example.com/missing")
+	if notFound != nil {
+		t.Error("FindByFinalURL() should return nil for missing URL")
+	}
+}

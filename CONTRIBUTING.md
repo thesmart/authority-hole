@@ -7,6 +7,7 @@ This document will help developers contribute to this repo.
 - Go 1.25+
 - [Task](https://taskfile.dev/) (task runner)
 - Node.js (for Prettier formatting via npx)
+- [jq](https://jqlang.github.io/jq/) (JSON processing for ETL workflows)
 
 ## Tasks
 

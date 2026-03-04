@@ -54,3 +54,13 @@ func (m Manifest) Save(dir string) error {
 func (m Manifest) Add(entry Entry) {
 	m[entry.Checksum] = entry
 }
+
+// FindByFinalURL returns the entry with the given final URL, or nil if not found.
+func (m Manifest) FindByFinalURL(url string) *Entry {
+	for _, entry := range m {
+		if entry.FinalURL == url {
+			return &entry
+		}
+	}
+	return nil
+}
